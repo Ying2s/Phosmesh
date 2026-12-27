@@ -1,3 +1,8 @@
+# 2026-12-27 项目首页与公开准备
+
+- README.md 和本记录。首页补充画布与时间线示例、快记、摘录、标签、备份及官方下载说明。保留 MIT 许可说明、隐私提醒、应用选择器和版本标签触发规则。无运行时代码变更。
+- 对照应用源码、docs/status.md 和 0.0.1 发布附件核对功能与文件名。检查当前分支、标签及五份 Actions 日志中的常见凭据格式。公开后需用未登录请求核对首页和下载入口。
+
 # 2026-12-27 版本标签触发 Android 发布
 
 - .github/workflows/android-signing.yml、apps/android/app/module.yaml、Cargo.toml、Cargo.lock、docs/engineering/release-readiness.md 和本记录。初始版本 0.0.1，保留原签名、应用标识、存储与 UI 选择器，versionCode 递增到 24。仅推送版本标签触发，校验 main 历史与清单后签名，在同一标签发布。旧记录涉及重置前的版本。
