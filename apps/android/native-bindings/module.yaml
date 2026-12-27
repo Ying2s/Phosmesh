@@ -1,0 +1,16 @@
+product:
+  type: lib
+  platforms: [jvm, android]
+
+settings:
+  jvm:
+    release: 25
+    jdk:
+      version: 27
+      selectionMode: javaHome
+  android:
+    namespace: com.dian.bindings
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

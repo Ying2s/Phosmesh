@@ -1,0 +1,6 @@
+# Isolated native release outputs; never certify debug libraries as release artifacts.
+[targets.android]
+output = "target/release-verification/generated"
+
+[targets.android.pack]
+output = "target/release-verification/jniLibs"

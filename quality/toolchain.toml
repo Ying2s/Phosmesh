@@ -1,0 +1,54 @@
+# Toolchain baseline; production dependency versions live in manifests and lockfiles.
+[reference]
+repository = "https://github.com/unsigned57/lomo"
+commit = "55233d2c4832386b3409c559e9d2e00e48a029fb"
+
+[language]
+rust = "1.99.1"
+jdk = "27"
+jvm_release = 25
+kotlin_cli = "0.14.0-dev-4626"
+kotlin_wrapper_sha256 = "9d27f83d6cc30df2bffd8750b317f94395e7f26c7bbd94bcbea119fc66e6a354"
+kotlin_bat_sha256 = "4a479bdd943def72546930752c5402b303fe13cef1b6e0bbb7aa3912031182a1"
+kotlin_cli_sha256 = "ab7e26451f431fc1dbb8ee29983b4403dfc48756b3f1737be562b2a391c69c68"
+
+[android]
+min_sdk = 26
+compile_sdk = 37
+target_sdk = 37
+platform_package = "platforms/android-37.2"
+build_tools = "37.0.0"
+ndk = "29.0.14206865"
+
+[quality]
+ktfmt = "0.64"
+ktfmt_sha256 = "b8fbb814808d8da33f74a7bbacb6d1748cef81c0202a7f829b87139520b51273"
+detekt = "2.0.0-alpha.6"
+detekt_cli_sha1 = "543c524afee8f40330b4bf66e760cb141accb87a"
+detekt_coroutines_sha1 = "056cb5c33cd41775e374474fac1964c1b080380b"
+cargo_deny = "0.20.2"
+cargo_nextest = "0.9.151"
+cargo_llvm_cov = "0.9.1"
+cargo_machete = "0.9.2"
+cargo_mutants = "27.1.0"
+cargo_ndk = "4.1.2"
+jacoco = "0.8.16"
+jacoco_agent_sha256 = "37ae2f374ad77e85c59c6e5b46565226c3ac3cb460ac19de0bcb844ac2f43e33"
+jacoco_cli_sha256 = "1f2a806225623fbd9f53d1ee0e42a6975323de0adebe01c12fc464ed147d756a"
+# Initial measured model baseline:777/983 lines (79.04%). No Android resource/UI coverage claim.
+kotlin_model_line_floor = 75
+
+[ffi]
+cli_sha256 = "34d21ab87ccf3c22ec90ad3c3b78863133b4283ceab8a396aeb5b77d9c7622d4"
+repository = "https://github.com/boltffi/boltffi"
+commit = "2e6320a6d92cb591d22b908477f3a47da7ebc9bc"
+formal_tag = "v0.30.1"
+
+[device]
+image_tag = "redroid/redroid:15.0.0-latest"
+image_digest = "sha256:81889852444606824d33eb0232fa5813bce3f0993afe871785120af0d7c991ad"
+adb = "127.0.0.1:5555"
+
+[diagnostics]
+cargo_bloat = "0.12.1"
+cargo_llvm_lines = "0.4.46"

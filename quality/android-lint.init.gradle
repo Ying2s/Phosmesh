@@ -1,0 +1,24 @@
+// Kotlin CLI supplies precompiled artifacts to AGP. Explicitly supply the real
+// handwritten sources to Lint so an empty generated Gradle project cannot pass.
+allprojects { project ->
+    project.plugins.withId('com.android.application') {
+        def sourceRoot = new File(project.findProperty('dianRoot').toString())
+        // Kotlin CLI's generated AGP project originally exposes dependencies only
+        // for packaging. Lint needs them on its compile classpath to resolve
+        // Composable calls and run the AndroidX dependency-supplied detectors.
+        project.dependencies.add('compileOnly', project.files({ project.configurations.getByName('debugRuntimeClasspath') }))
+        project.android.sourceSets.main.java.setSrcDirs([
+            new File(sourceRoot, 'apps/android/app/src'),
+            new File(sourceRoot, 'apps/android/data/src'),
+            new File(sourceRoot, 'apps/android/model/src'),
+        ])
+        project.android.lint {
+            abortOnError = true
+            warningsAsErrors = true
+            checkAllWarnings = true
+            xmlReport = true
+            xmlOutput = new File(project.findProperty('dianLintReport') ?: new File(sourceRoot, 'target/quality/android-lint.xml').toString())
+            htmlReport = false
+        }
+    }
+}

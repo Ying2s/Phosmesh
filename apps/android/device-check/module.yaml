@@ -1,0 +1,21 @@
+product: android/app
+
+# Keep this probe on platform APIs; runtime AndroidX dependencies can shadow the target app.
+
+settings:
+  kotlin:
+    allWarningsAsErrors: true
+  android:
+    namespace: com.dian.devicecheck
+    applicationId: com.dian.devicecheck
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2
+    targetSdk: 37
+    buildToolsVersion: 37.0.0
+  jvm:
+    release: 25
+    jdk:
+      version: 27
+      selectionMode: javaHome

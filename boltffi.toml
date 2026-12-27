@@ -1,0 +1,21 @@
+[package]
+name = "dian_native"
+crate = "dian-native"
+
+[targets.apple]
+enabled = false
+
+[targets.android]
+output = "crates/native/generated/android"
+min_sdk = 26
+ndk_version = "29.0.14206865"
+architectures = ["arm64", "armv7", "x86_64", "x86"]
+
+[targets.android.kotlin]
+package = "com.dian.generated"
+module_name = "DianNative"
+library_name = "dian_native"
+api_style = "module_object"
+
+[targets.android.pack]
+output = "apps/android/app/jniLibs"

@@ -1,0 +1,23 @@
+[package]
+name = "dian-native"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+dian-core.workspace = true
+dian-application.workspace = true
+boltffi.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+
+[target.'cfg(any(target_os = "android", target_os = "linux"))'.dependencies]
+rustix.workspace = true
+
+[lints]
+workspace = true

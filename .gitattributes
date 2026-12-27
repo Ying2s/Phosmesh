@@ -1,0 +1,6 @@
+* text=auto eol=lf
+# Keep both pinned Kotlin wrappers byte-identical to upstream.
+kotlin -text
+kotlin.bat -text whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol
+*.wav binary
+*.bin binary

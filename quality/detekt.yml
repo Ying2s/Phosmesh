@@ -1,0 +1,5 @@
+# Compose uses capitalized names for UI functions, matching the upstream API convention.
+# All default complexity, size, exception and style checks remain enabled.
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']

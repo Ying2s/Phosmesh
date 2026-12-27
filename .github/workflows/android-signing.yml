@@ -1,0 +1,199 @@
+name: Android Release
+on:
+  push:
+    tags:
+      - '[0-9]+.[0-9]+.[0-9]+'
+      - '[0-9]+.[0-9]+.[0-9]+-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.created && !github.event.deleted && github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    outputs:
+      version: ${{ steps.config.outputs.version }}
+      tools: ${{ steps.config.outputs.tools }}
+      sha256: ${{ steps.candidate.outputs.sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify release tag and main history
+        run: |
+          set -euo pipefail
+          git merge-base --is-ancestor HEAD origin/main
+          test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" = "$(git rev-parse HEAD)"
+      - name: Read pinned toolchain and app version
+        id: config
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import os, re, tomllib
+          from pathlib import Path
+          pins = tomllib.loads(Path('quality/toolchain.toml').read_text())
+          android = pins['android']
+          module = Path('apps/android/app/module.yaml').read_text()
+          version, = re.findall(r'^ +versionName: ([0-9]+\.[0-9]+\.[0-9]+(?:-[A-Za-z0-9.-]+)?)$', module, re.M)
+          if version != os.environ['GITHUB_REF_NAME'] or not re.fullmatch(
+                  r'(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:-[0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*)?', version):
+              raise SystemExit('Expected a numeric release tag matching Android versionName')
+          print('version=' + version)
+          print('jdk=' + pins['language']['jdk'])
+          print('tools=' + android['build_tools'])
+          print('platform=' + android['platform_package'].replace('/', ';'))
+          print('ndk=' + android['ndk'])
+          print('boltffi=' + pins['ffi']['cli_sha256'])
+          PY
+      - name: Verify BoltFFI from the repository tool release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED: ${{ steps.config.outputs.boltffi }}
+        run: |
+          set -euo pipefail
+          mkdir "$RUNNER_TEMP/ffi"
+          asset="boltffi-$EXPECTED.gz"
+          cd "$RUNNER_TEMP/ffi"
+          if ! gh release download ci-tools --repo "$GITHUB_REPOSITORY" -p "$asset" -O "$asset"; then
+            echo "::error::Cannot download $asset from ci-tools. Check release assets and repository permissions."
+            exit 1
+          fi
+          gzip -dc "$asset" > boltffi
+          echo "$EXPECTED  boltffi" | sha256sum --check -
+          chmod 755 boltffi
+          echo "$PWD" >> "$GITHUB_PATH"
+      - name: Install Android platform and NDK
+        env:
+          PLATFORM: ${{ steps.config.outputs.platform }}
+          TOOLS: ${{ steps.config.outputs.tools }}
+          NDK: ${{ steps.config.outputs.ndk }}
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "$PLATFORM" "build-tools;$TOOLS" "ndk;$NDK"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$ANDROID_HOME/ndk/$NDK" >> "$GITHUB_ENV"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961
+        with:
+          distribution: temurin
+          java-version: ${{ steps.config.outputs.jdk }}
+      - name: Test release checks, Rust and Kotlin
+        run: |
+          python3 -m unittest discover -s quality
+          rustup show active-toolchain
+          cargo fmt --all --check
+          cargo clippy --locked --workspace --all-targets -- -D warnings
+          cargo test --locked --workspace
+          PYTHONPATH=quality python3 -c 'from android import kotlin_tests; kotlin_tests()'
+      - name: Build and verify four ABIs with a disposable runner key
+        id: candidate
+        run: |
+          python3 scripts/quality.py release
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, shutil
+          from pathlib import Path
+          report = json.loads(Path('target/quality/release-apk.json').read_text())
+          if report['status'] != 'passed':
+              raise SystemExit('Missing successful release verification')
+          shutil.copyfile(report['apk'], 'release.apk')
+          print('sha256=' + report['apk_sha256'])
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: android-release-input
+          path: release.apk
+          compression-level: 0
+          retention-days: 1
+          if-no-files-found: error
+
+  sign:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: android-signing
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Install pinned Android build tools
+        env:
+          TOOLS: ${{ needs.build.outputs.tools }}
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;$TOOLS"'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: android-release-input
+          path: input
+      - name: Check same-run APK before accessing secrets
+        env:
+          EXPECTED: ${{ needs.build.outputs.sha256 }}
+        run: echo "$EXPECTED  input/release.apk" | sha256sum --check -
+      - name: Sign universal and ARM64 APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.PHOSMESH_KEYSTORE_BASE64 }}
+          SIGNING_PASSWORD: ${{ secrets.PHOSMESH_ACCEPTANCE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          private="$(mktemp -d "$RUNNER_TEMP/sign.XXXXXXXX")"
+          trap 'rm -rf -- "$private"' EXIT
+          export HOME="$private"
+          dir="$HOME/.local/share/phosmesh/signing"
+          mkdir -p "$dir"
+          printf %s "${KEYSTORE_BASE64:?}" | base64 --decode > "$dir/acceptance.p12"
+          printf %s "${SIGNING_PASSWORD:?}" > "$dir/acceptance.password"
+          unset KEYSTORE_BASE64 SIGNING_PASSWORD
+          python3 quality/sign_release.py input/release.apk output
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: phosmesh-signed
+          path: |
+            output/*.apk
+            output/SHA256SUMS
+          if-no-files-found: error
+          compression-level: 0
+
+  release:
+    needs: [build, sign]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: phosmesh-signed
+          path: output
+      - name: Publish signed APKs for the verified commit
+        working-directory: output
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -euo pipefail
+          sha256sum --check SHA256SUMS
+          tag="$GITHUB_REF_NAME"
+          test "$tag" = "$VERSION"
+          repo="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$repo/commits/$tag" --jq .sha)" = "$GITHUB_SHA"
+          releases=$(gh api --paginate "$repo/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq "$tag" <<< "$releases"; then
+            gh api "$repo/releases/tags/$tag" |
+              jq -e --arg version "$VERSION" '
+                .draft == false and
+                ((["phosmesh-\($version).apk", "phosmesh-\($version)-arm64-v8a.apk", "SHA256SUMS"]
+                  - [.assets[] | select(.state == "uploaded") | .name]) | length == 0)'
+            echo "::notice::$tag already published. Keeping existing assets."
+            exit 0
+          fi
+          flags=(--latest)
+          if [[ "$VERSION" == *-* ]]; then
+            flags=(--prerelease --latest=false)
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            "${flags[@]}" --title "光脉 Phosmesh $VERSION" \
+            --notes "ARM64 设备可下载 arm64-v8a 安装包。其他设备请选通用包。校验文件为 SHA256SUMS。构建提交 $GITHUB_SHA" \
+            "phosmesh-$VERSION.apk" "phosmesh-$VERSION-arm64-v8a.apk" SHA256SUMS

@@ -1,0 +1,25 @@
+product:
+  type: lib
+  platforms: [jvm, android]
+
+dependencies:
+  - org.jetbrains.kotlinx:kotlinx-coroutines-core:1.11.0
+
+test-dependencies:
+  - org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0
+
+settings:
+  kotlin:
+    allWarningsAsErrors: true
+  junit: junit-5
+  jvm:
+    release: 25
+    jdk:
+      version: 27
+      selectionMode: javaHome
+  android:
+    namespace: com.dian.model
+    minSdk: 26
+    compileSdk:
+      apiLevel: 37
+      minorApiLevel: 2

@@ -1,0 +1,6 @@
+modules:
+  - apps/android/app
+  - apps/android/data
+  - apps/android/device-check
+  - apps/android/model
+  - apps/android/native-bindings

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">Phosmesh</string>
+    <string name="workspace_help">在系统目录选择器中点左上角菜单，选择 %1$s，再新建一个空文件夹并授权。当前支持 %1$s 提供的本地目录；工作区包含 Markdown 和图谱元数据。</string>
+    <string name="quick_diary">写下此刻</string>
+</resources>
